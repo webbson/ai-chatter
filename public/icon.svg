@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#1677FF"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded square background -->
+  <rect width="512" height="512" rx="108" ry="108" fill="url(#bg)"/>
+  <!-- Chat bubble -->
+  <path d="M136 148 h240 a40 40 0 0 1 40 40 v144 a40 40 0 0 1-40 40 H256 l-72 56 v-56 H136 a40 40 0 0 1-40-40 V188 a40 40 0 0 1 40-40z" fill="rgba(255,255,255,0.95)"/>
+  <!-- 4-point sparkle -->
+  <path d="M340 120 L348 148 L376 156 L348 164 L340 192 L332 164 L304 156 L332 148 Z" fill="#FFD700"/>
+  <!-- Small sparkle -->
+  <path d="M392 200 L396 214 L410 218 L396 222 L392 236 L388 222 L374 218 L388 214 Z" fill="rgba(255,215,0,0.7)"/>
+  <!-- Dots in bubble to suggest chat -->
+  <circle cx="208" cy="280" r="18" fill="#4F46E5" opacity="0.5"/>
+  <circle cx="272" cy="280" r="18" fill="#4F46E5" opacity="0.5"/>
+  <circle cx="336" cy="280" r="18" fill="#4F46E5" opacity="0.5"/>
+</svg>

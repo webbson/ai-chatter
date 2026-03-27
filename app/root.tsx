@@ -14,6 +14,19 @@ export function meta() {
   return [
     { title: "AI Chatter" },
     { name: "description", content: "Family AI chat and image generation" },
+    { name: "theme-color", content: "#1677ff" },
+    { name: "mobile-web-app-capable", content: "yes" },
+    { name: "apple-mobile-web-app-capable", content: "yes" },
+    { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+  ];
+}
+
+export function links() {
+  return [
+    { rel: "manifest", href: "/manifest.webmanifest" },
+    { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
+    { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
+    { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
   ];
 }
 
