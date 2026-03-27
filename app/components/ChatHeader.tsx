@@ -58,6 +58,7 @@ export interface ChatHeaderProps {
   streaming: boolean;
   totalTokens: number;
   contextLength: number | null;
+  messageCount: number;
   onModelSwitch: (modelId: string) => void;
   onSummarize?: () => void;
 }
@@ -69,6 +70,7 @@ export default function ChatHeader({
   streaming,
   totalTokens,
   contextLength,
+  messageCount,
   onModelSwitch,
   onSummarize,
 }: ChatHeaderProps) {
@@ -157,6 +159,11 @@ export default function ChatHeader({
           <Text type="secondary" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
             ${conversation.total_cost.toFixed(4)}
           </Text>
+        )}
+        {messageCount >= 50 && (
+          <Tooltip title="Only the last 50 messages are sent to the model">
+            <Text type="warning" style={{ fontSize: 10 }}>50 msg limit</Text>
+          </Tooltip>
         )}
         {contextLength != null && contextLength > 0 && (
           <ContextIndicator used={totalTokens} limit={contextLength} />

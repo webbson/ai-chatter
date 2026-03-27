@@ -45,7 +45,7 @@ interface EnabledModels {
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const { DB, ADMIN_EMAILS } = context.cloudflare.env;
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
   const id = params.id!;
 
   const conversation = await getConversation(DB, id, user.id);
@@ -131,7 +131,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     ADMIN_EMAILS: string;
     IMAGES: R2Bucket;
   };
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
   const id = params.id!;
 
   const conversation = await getConversationById(DB, id, user.id);
@@ -171,12 +171,12 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   }
 
   if (action._action === "toggleFavorite") {
-    await toggleConversationFavorite(DB, id);
+    await toggleConversationFavorite(DB, id, user.id);
     return { ok: true };
   }
 
   if (action._action === "rename") {
-    await updateConversationTitle(DB, id, action.title);
+    await updateConversationTitle(DB, id, action.title, user.id);
     return { ok: true };
   }
 
@@ -195,7 +195,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   }
 
   if (action._action === "updateSettings") {
-    await updateConversationSettings(DB, id, JSON.stringify(action.settings));
+    await updateConversationSettings(DB, id, JSON.stringify(action.settings), user.id);
     return { ok: true };
   }
 
@@ -320,6 +320,7 @@ export default function ChatDetail() {
         streaming={streaming}
         totalTokens={totalTokens}
         contextLength={contextLength}
+        messageCount={messages.length}
         onModelSwitch={handleModelSwitch}
         onSummarize={!isImageConversation ? () => setSummarizeOpen(true) : undefined}
       />

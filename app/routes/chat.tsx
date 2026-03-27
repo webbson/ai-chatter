@@ -33,7 +33,7 @@ interface StylePreset {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { DB, ADMIN_EMAILS } = context.cloudflare.env;
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
 
   const [chatModels, imageModels, presetsJson] = await Promise.all([
     getEnabledModels(DB, "text", user.id),
@@ -55,7 +55,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     ADMIN_EMAILS: string;
     IMAGES: R2Bucket;
   };
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
 
   const form = await request.formData();
   const parsed = createConversationSchema.safeParse(formToObject(form));

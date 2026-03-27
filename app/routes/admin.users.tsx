@@ -35,7 +35,7 @@ interface UserWithRestrictions extends UserRow {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { DB, ADMIN_EMAILS } = context.cloudflare.env;
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
 
   if (!user.isAdmin) {
     throw new Response("Forbidden", { status: 403 });
@@ -64,7 +64,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { DB, ADMIN_EMAILS } = context.cloudflare.env;
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
 
   if (!user.isAdmin) {
     throw new Response("Forbidden", { status: 403 });
@@ -90,7 +90,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       if (parsed.data.userId === user.id) {
         return { ok: false, error: "Cannot delete yourself" };
       }
-      await deleteUser(DB, parsed.data.userId);
+      await deleteUser(DB, parsed.data.userId, context.cloudflare.env.IMAGES as R2Bucket);
       return { ok: true };
     }
     case "setRestrictions": {

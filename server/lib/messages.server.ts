@@ -6,10 +6,10 @@ import {
   generateImage,
   buildSystemPrompt,
   buildImageSystemPrompt,
-  getCostFromTokens,
   type ChatMessage,
   type Memory,
 } from "./openrouter";
+import { calculateCostFromRow } from "./models";
 import {
   getConversation,
   createMessage,
@@ -20,6 +20,7 @@ import {
   getUserProfile,
   getSetting,
   getModelModality,
+  getModelFromDB,
   getUserModelRestrictions,
 } from "../db/queries";
 import { getModelType } from "./openrouter";
@@ -30,6 +31,7 @@ export interface Env {
   IMAGES: R2Bucket;
   OPENROUTER_API_KEY: string;
   ADMIN_EMAILS: string;
+  DEV_MODE?: string;
 }
 
 const bodySchema = z.object({
@@ -49,11 +51,11 @@ export async function handleMessageStream(
   const match = url.pathname.match(/\/api\/conversations\/([^/]+)\/messages$/);
   const conversationId = match?.[1];
 
-  if (!conversationId) {
+  if (!conversationId || !/^[A-Z0-9]{26}$/.test(conversationId)) {
     return new Response("Bad request", { status: 400 });
   }
 
-  const user = await getUser(env.DB, env.ADMIN_EMAILS, request);
+  const user = await getUser(env.DB, env.ADMIN_EMAILS, request, !!env.DEV_MODE);
 
   let body: unknown;
   try {
@@ -104,7 +106,12 @@ export async function handleMessageStream(
         return new Response(JSON.stringify({ error: result.error }), { status: 422 });
       }
       const imageKey = `${conversationId}/${userMsgId}/attached.${result.ext}`;
-      const imageBuffer = Uint8Array.from(atob(result.base64), (c) => c.charCodeAt(0));
+      let imageBuffer: Uint8Array;
+      try {
+        imageBuffer = Uint8Array.from(atob(result.base64), (c) => c.charCodeAt(0));
+      } catch {
+        return new Response(JSON.stringify({ error: "Invalid base64 image data" }), { status: 422 });
+      }
       await env.IMAGES.put(imageKey, imageBuffer, {
         httpMetadata: { contentType: result.mimeType },
       });
@@ -232,7 +239,12 @@ export async function handleMessageStream(
           });
 
           const imageKey = `${conversationId}/${assistantMsgId}/0.png`;
-          const imageBuffer = Uint8Array.from(atob(result.imageBase64), (c) => c.charCodeAt(0));
+          let imageBuffer: Uint8Array;
+          try {
+            imageBuffer = Uint8Array.from(atob(result.imageBase64), (c) => c.charCodeAt(0));
+          } catch {
+            throw new Error("Invalid base64 in image response");
+          }
           await env.IMAGES.put(imageKey, imageBuffer, {
             httpMetadata: { contentType: result.mimeType },
           });
@@ -264,6 +276,7 @@ export async function handleMessageStream(
             messages: chatMessages,
             temperature: settings.temperature,
             plugins: settings.web_search ? [{ id: "web" }] : undefined,
+            signal: request.signal,
             onChunk: (chunk) => {
               fullText += chunk;
               send("chunk", { text: chunk });
@@ -275,7 +288,11 @@ export async function handleMessageStream(
             },
           });
 
-          const cost = reportedCost ?? getCostFromTokens(modelId, inputTokens, outputTokens);
+          let cost = reportedCost ?? 0;
+          if (!reportedCost) {
+            const modelRow = await getModelFromDB(env.DB, modelId);
+            cost = modelRow ? calculateCostFromRow(modelRow, inputTokens, outputTokens) : 0;
+          }
 
           // Atomic: insert message + update cost in one batch
           await createAssistantMessageWithCost(env.DB, {
@@ -291,7 +308,9 @@ export async function handleMessageStream(
           send("done", { cost, inputTokens, outputTokens });
         }
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Unknown error";
+        console.error("Stream error:", err);
+        const isAbort = err instanceof DOMException && err.name === "AbortError";
+        const message = isAbort ? "Request cancelled" : "An error occurred while generating the response";
         send("error", { error: message });
       } finally {
         controller.close();

@@ -60,9 +60,13 @@ export const chatActionSchema = z.discriminatedUnion("_action", [
   }),
   z.object({
     _action: z.literal("updateSettings"),
-    settings: z.string().transform((v) => {
-      const parsed = JSON.parse(v);
-      return conversationSettingsSchema.parse(parsed);
+    settings: z.string().transform((v, ctx) => {
+      try {
+        return conversationSettingsSchema.parse(JSON.parse(v));
+      } catch {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Invalid settings JSON" });
+        return z.NEVER;
+      }
     }),
   }),
 ]);
@@ -109,6 +113,7 @@ export const settingsActionSchema = z.object({
   }),
   defaultChatModel: z.string().default(""),
   defaultImageModel: z.string().default(""),
+  memorySummaryModel: z.string().default(""),
   stylePresets: z.string().transform((v) => {
     try { JSON.parse(v); return v; } catch { return "[]"; }
   }),

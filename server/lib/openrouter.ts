@@ -13,6 +13,7 @@ export interface StreamOptions {
   onUsage?: (inputTokens: number, outputTokens: number, reportedCost?: number) => void;
   temperature?: number;
   plugins?: Array<{ id: string }>;
+  signal?: AbortSignal;
 }
 
 export interface ImageOptions {
@@ -48,29 +49,33 @@ export interface UserProfileContext {
 
 const DEFAULT_PROMPT = "You are a helpful, knowledgeable assistant. Be concise and clear. The user's initial request is wrapped in <user_text> tags — focus on fulfilling that request.";
 
+function escapeXml(str: string): string {
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 function buildPersonalizationXml(profile: UserProfileContext | null, memories: Memory[]): string {
   const sections: string[] = [];
 
   if (profile) {
     const agentParts: string[] = [];
-    if (profile.agent_name) agentParts.push(`  <name>${profile.agent_name}</name>`);
-    if (profile.agent_persona) agentParts.push(`  <persona>${profile.agent_persona}</persona>`);
+    if (profile.agent_name) agentParts.push(`  <name>${escapeXml(profile.agent_name)}</name>`);
+    if (profile.agent_persona) agentParts.push(`  <persona>${escapeXml(profile.agent_persona)}</persona>`);
     if (agentParts.length > 0) {
       sections.push(`<agent>\n${agentParts.join("\n")}\n</agent>`);
     }
 
     const userParts: string[] = [];
-    if (profile.user_name) userParts.push(`  <name>${profile.user_name}</name>`);
-    if (profile.user_role) userParts.push(`  <role>${profile.user_role}</role>`);
-    if (profile.user_about) userParts.push(`  <about>${profile.user_about}</about>`);
-    if (profile.user_preferences) userParts.push(`  <preferences>${profile.user_preferences}</preferences>`);
+    if (profile.user_name) userParts.push(`  <name>${escapeXml(profile.user_name)}</name>`);
+    if (profile.user_role) userParts.push(`  <role>${escapeXml(profile.user_role)}</role>`);
+    if (profile.user_about) userParts.push(`  <about>${escapeXml(profile.user_about)}</about>`);
+    if (profile.user_preferences) userParts.push(`  <preferences>${escapeXml(profile.user_preferences)}</preferences>`);
     if (userParts.length > 0) {
       sections.push(`<user>\n${userParts.join("\n")}\n</user>`);
     }
   }
 
   if (memories.length > 0) {
-    const memoryLines = memories.map((m) => `  <memory>${m.content}</memory>`).join("\n");
+    const memoryLines = memories.map((m) => `  <memory>${escapeXml(m.content)}</memory>`).join("\n");
     sections.push(`<memories>\n${memoryLines}\n</memories>`);
   }
 
@@ -106,7 +111,7 @@ export function buildImageSystemPrompt(memories: Memory[], styleText: string, ha
 }
 
 export async function streamChatCompletion(options: StreamOptions): Promise<void> {
-  const { apiKey, model, messages, onChunk, onUsage, temperature, plugins } = options;
+  const { apiKey, model, messages, onChunk, onUsage, temperature, plugins, signal } = options;
 
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -121,6 +126,7 @@ export async function streamChatCompletion(options: StreamOptions): Promise<void
       ...(temperature != null && { temperature }),
       ...(plugins?.length && { plugins }),
     }),
+    signal,
   });
 
   if (!response.ok) {

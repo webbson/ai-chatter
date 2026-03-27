@@ -49,7 +49,7 @@ interface Memory {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { DB, ADMIN_EMAILS } = context.cloudflare.env;
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
 
   const [memories, profile] = await Promise.all([
     getUserMemories(DB, user.id),
@@ -71,7 +71,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { DB, ADMIN_EMAILS } = context.cloudflare.env;
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
 
   const form = await request.formData();
   const obj = formToObject(form);
@@ -129,17 +129,20 @@ function ProfileSection({
   const fetcher = useFetcher();
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const fetcherRef = useRef(fetcher);
+  fetcherRef.current = fetcher;
+
   const save = useCallback(
     (updated: typeof values) => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
       debounceRef.current = setTimeout(() => {
-        fetcher.submit(
+        fetcherRef.current.submit(
           { _action: "saveProfile", ...updated },
           { method: "post" },
         );
       }, 800);
     },
-    [fetcher],
+    [],
   );
 
   function update(field: keyof typeof values, val: string) {

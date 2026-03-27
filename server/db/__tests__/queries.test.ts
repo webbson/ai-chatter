@@ -30,22 +30,23 @@ function makeDb(prepareOverride?: (sql: string) => D1PreparedStatement): D1Datab
 
 describe("createUser", () => {
   it("calls db.prepare with INSERT SQL and binds id, email, displayName", async () => {
-    const stmt = makeStatement();
+    const stmt = makeStatement({
+      first: vi.fn().mockResolvedValue({ id: "01ARZ3NDEKTSV4RRFFQ69G5FAV" }),
+    });
     const db = makeDb(() => stmt);
 
     const id = await createUser(db, "alice@example.com", "Alice");
 
     expect(db.prepare).toHaveBeenCalledWith(
-      "INSERT INTO users (id, email, display_name) VALUES (?, ?, ?)",
+      "INSERT INTO users (id, email, display_name) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET email=email RETURNING id",
     );
     // bind called with (generatedId, email, displayName)
     const bindArgs = (stmt.bind as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(bindArgs[0]).toMatch(/^[0-9A-Z]{26}$/); // ulid
     expect(bindArgs[1]).toBe("alice@example.com");
     expect(bindArgs[2]).toBe("Alice");
-    expect(stmt.run).toHaveBeenCalled();
+    expect(stmt.first).toHaveBeenCalled();
     expect(typeof id).toBe("string");
-    expect(id).toHaveLength(26);
   });
 });
 
@@ -133,7 +134,7 @@ describe("getUserConversations", () => {
     const results = await getUserConversations(db, "user_01");
 
     expect(db.prepare).toHaveBeenCalledWith(
-      "SELECT id, title, model_id, total_cost, updated_at FROM conversations WHERE user_id = ? ORDER BY updated_at DESC",
+      "SELECT id, title, model_id, total_cost, is_favorite, updated_at FROM conversations WHERE user_id = ? ORDER BY updated_at DESC",
     );
     const bindArgs = (stmt.bind as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(bindArgs[0]).toBe("user_01");

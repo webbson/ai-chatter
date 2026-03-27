@@ -43,7 +43,7 @@ interface StylePreset {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { DB, ADMIN_EMAILS } = context.cloudflare.env;
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
 
   if (!user.isAdmin) {
     throw new Response("Forbidden", { status: 403 });
@@ -71,7 +71,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     ADMIN_EMAILS: string;
     OPENROUTER_API_KEY: string;
   };
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
 
   if (!user.isAdmin) {
     throw new Response("Forbidden", { status: 403 });
@@ -94,8 +94,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid settings" };
   }
 
-  const { enabledChatModels, enabledImageModels, defaultChatModel, defaultImageModel, stylePresets } = parsed.data;
-  const memorySummaryModel = String(form.get("memorySummaryModel") ?? "");
+  const { enabledChatModels, enabledImageModels, defaultChatModel, defaultImageModel, memorySummaryModel, stylePresets } = parsed.data;
 
   const entries = [
     { key: "enabled_chat_models", value: enabledChatModels },

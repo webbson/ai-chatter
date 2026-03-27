@@ -25,7 +25,7 @@ Write each memory as a standalone fact, one per line. Be concise and specific. N
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const { DB, ADMIN_EMAILS, OPENROUTER_API_KEY } = context.cloudflare.env;
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
   const conversationId = params.conversationId;
 
   if (!conversationId) {

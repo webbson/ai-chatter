@@ -33,7 +33,7 @@ interface Conversation {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { DB, ADMIN_EMAILS } = context.cloudflare.env;
-  const user = await getUser(DB, ADMIN_EMAILS, request);
+  const user = await getUser(DB, ADMIN_EMAILS, request, !!context.cloudflare.env.DEV_MODE);
 
   const conversations = await getUserConversations(DB, user.id);
 

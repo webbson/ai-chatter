@@ -11,11 +11,16 @@ export async function getUser(
   db: D1Database,
   adminEmails: string,
   request: Request,
+  devMode = false,
 ): Promise<User> {
   const cfEmail = request.headers.get("Cf-Access-Authenticated-User-Email");
 
-  const isLocalDev = !cfEmail;
-  const email = isLocalDev ? "dev@localhost" : cfEmail;
+  if (!cfEmail && !devMode) {
+    throw new Response("Unauthorized — this app must be accessed through Cloudflare Zero Trust", { status: 401 });
+  }
+
+  const isLocalDev = !cfEmail && devMode;
+  const email = isLocalDev ? "dev@localhost" : cfEmail!;
 
   const adminList = adminEmails
     .split(",")

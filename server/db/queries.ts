@@ -172,11 +172,19 @@ export async function updateConversationTitle(
   db: D1Database,
   conversationId: string,
   title: string,
+  userId?: string,
 ): Promise<void> {
-  await db
-    .prepare("UPDATE conversations SET title = ? WHERE id = ?")
-    .bind(title, conversationId)
-    .run();
+  if (userId) {
+    await db
+      .prepare("UPDATE conversations SET title = ? WHERE id = ? AND user_id = ?")
+      .bind(title, conversationId, userId)
+      .run();
+  } else {
+    await db
+      .prepare("UPDATE conversations SET title = ? WHERE id = ?")
+      .bind(title, conversationId)
+      .run();
+  }
 }
 
 export async function updateConversationModel(
@@ -209,24 +217,34 @@ export async function updateConversationStyle(
 export async function toggleConversationFavorite(
   db: D1Database,
   conversationId: string,
+  userId?: string,
 ): Promise<void> {
-  await db
-    .prepare(
-      "UPDATE conversations SET is_favorite = CASE WHEN is_favorite = 1 THEN 0 ELSE 1 END WHERE id = ?",
-    )
-    .bind(conversationId)
-    .run();
+  const sql = userId
+    ? "UPDATE conversations SET is_favorite = CASE WHEN is_favorite = 1 THEN 0 ELSE 1 END WHERE id = ? AND user_id = ?"
+    : "UPDATE conversations SET is_favorite = CASE WHEN is_favorite = 1 THEN 0 ELSE 1 END WHERE id = ?";
+  const stmt = userId
+    ? db.prepare(sql).bind(conversationId, userId)
+    : db.prepare(sql).bind(conversationId);
+  await stmt.run();
 }
 
 export async function updateConversationSettings(
   db: D1Database,
   conversationId: string,
   settings: string,
+  userId?: string,
 ): Promise<void> {
-  await db
-    .prepare("UPDATE conversations SET settings = ? WHERE id = ?")
-    .bind(settings, conversationId)
-    .run();
+  if (userId) {
+    await db
+      .prepare("UPDATE conversations SET settings = ? WHERE id = ? AND user_id = ?")
+      .bind(settings, conversationId, userId)
+      .run();
+  } else {
+    await db
+      .prepare("UPDATE conversations SET settings = ? WHERE id = ?")
+      .bind(settings, conversationId)
+      .run();
+  }
 }
 
 export async function deleteConversation(
@@ -256,36 +274,25 @@ export async function deleteConversation(
     }>();
 
   const rows = aggregated.results ?? [];
-  for (let i = 0; i < rows.length; i += 80) {
-    const chunk = rows.slice(i, i + 80);
-    await db.batch(
-      chunk.map((r) =>
-        db
-          .prepare(
-            "INSERT INTO usage_log (id, user_id, model_id, message_count, input_tokens, output_tokens, cost, day) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-          )
-          .bind(
-            ulid(),
-            userId,
-            r.model_id,
-            r.message_count,
-            r.input_tokens,
-            r.output_tokens,
-            r.cost,
-            r.day,
-          ),
-      ),
-    );
-  }
 
-  await db
-    .prepare("DELETE FROM messages WHERE conversation_id = ?")
-    .bind(conversationId)
-    .run();
-  await db
-    .prepare("DELETE FROM conversations WHERE id = ?")
-    .bind(conversationId)
-    .run();
+  // Build all statements: archive inserts + deletes, executed atomically in batches
+  const archiveStatements = rows.map((r) =>
+    db
+      .prepare(
+        "INSERT INTO usage_log (id, user_id, model_id, message_count, input_tokens, output_tokens, cost, day) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .bind(ulid(), userId, r.model_id, r.message_count, r.input_tokens, r.output_tokens, r.cost, r.day),
+  );
+
+  const deleteStatements = [
+    db.prepare("DELETE FROM messages WHERE conversation_id = ?").bind(conversationId),
+    db.prepare("DELETE FROM conversations WHERE id = ? AND user_id = ?").bind(conversationId, userId),
+  ];
+
+  const allStatements = [...archiveStatements, ...deleteStatements];
+  for (let i = 0; i < allStatements.length; i += 80) {
+    await db.batch(allStatements.slice(i, i + 80));
+  }
 }
 
 // ─── Messages ─────────────────────────────────────────────────────────────────
@@ -853,7 +860,29 @@ export async function getAllUsers(db: D1Database): Promise<UserRow[]> {
   return result.results;
 }
 
-export async function deleteUser(db: D1Database, userId: string): Promise<void> {
+export async function deleteUser(db: D1Database, userId: string, images?: R2Bucket): Promise<void> {
+  // Clean up R2 images from all user's conversations
+  if (images) {
+    const conversations = await db
+      .prepare("SELECT id FROM conversations WHERE user_id = ?")
+      .bind(userId)
+      .all<{ id: string }>();
+    for (const conv of conversations.results ?? []) {
+      const imageRows = await db
+        .prepare("SELECT image_keys FROM messages WHERE conversation_id = ? AND image_keys IS NOT NULL")
+        .bind(conv.id)
+        .all<{ image_keys: string }>();
+      for (const row of imageRows.results ?? []) {
+        try {
+          const keys: string[] = JSON.parse(row.image_keys);
+          for (const key of keys) await images.delete(key);
+        } catch {
+          await images.delete(row.image_keys);
+        }
+      }
+    }
+  }
+
   // user_profiles FK has no ON DELETE CASCADE, so delete explicitly
   await db.batch([
     db.prepare("DELETE FROM user_profiles WHERE user_id = ?").bind(userId),

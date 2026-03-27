@@ -1,2 +1,3 @@
 OPENROUTER_API_KEY=sk-or-v1-your-key-here
 ADMIN_EMAILS=you@example.com
+DEV_MODE=true

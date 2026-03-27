@@ -8,6 +8,7 @@ declare module "react-router" {
         IMAGES: R2Bucket;
         OPENROUTER_API_KEY: string;
         ADMIN_EMAILS: string;
+        DEV_MODE?: string;
       };
       ctx: ExecutionContext;
     };
@@ -28,21 +29,6 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
-    // Handle image proxy directly (not through React Router)
-    if (url.pathname.startsWith("/api/images/")) {
-      const key = url.pathname.replace("/api/images/", "");
-      const object = await env.IMAGES.get(key);
-      if (!object) {
-        return new Response("Not found", { status: 404 });
-      }
-      return new Response(object.body, {
-        headers: {
-          "Content-Type": object.httpMetadata?.contentType || "image/png",
-          "Cache-Control": "public, max-age=31536000, immutable",
-        },
-      });
-    }
-
     // Handle SSE streaming for messages (not through React Router)
     if (
       url.pathname.match(/^\/api\/conversations\/[^/]+\/messages$/) &&
@@ -61,4 +47,5 @@ export default {
   IMAGES: R2Bucket;
   OPENROUTER_API_KEY: string;
   ADMIN_EMAILS: string;
+  DEV_MODE?: string;
 }>;

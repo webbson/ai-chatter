@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { App, Modal, Input, Button, Space, Typography, Spin } from "antd";
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 
@@ -81,9 +81,11 @@ export default function SummarizeModal({ open, conversationId, onClose }: Summar
   }
 
   // Fetch summary when modal opens
-  if (open && !loading && !hasFetched && !error) {
-    fetchSummary();
-  }
+  useEffect(() => {
+    if (open && !loading && !hasFetched && !error) {
+      fetchSummary();
+    }
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Modal

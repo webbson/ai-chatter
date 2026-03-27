@@ -7,6 +7,7 @@ Family-friendly LLM chat & image generation UI. SSR on Cloudflare Workers.
 ```bash
 pnpm dev              # Dev server on localhost:5173
 pnpm build            # Build client + server
+pnpm test             # Run tests (vitest)
 pnpm run deploy       # Build + wrangler deploy (must use `run` — pnpm treats bare `deploy` as workspace command)
 npx tsc --noEmit      # Type check
 ```
@@ -60,11 +61,12 @@ wrangler d1 execute ai-chatter-db --local --file=server/db/migrations/0004_user_
 wrangler d1 execute ai-chatter-db --local --file=server/db/migrations/0005_advanced_settings.sql
 wrangler d1 execute ai-chatter-db --local --file=server/db/migrations/0006_conversation_favorites.sql
 wrangler d1 execute ai-chatter-db --local --file=server/db/migrations/0007_user_profiles.sql
+wrangler d1 execute ai-chatter-db --local --file=server/db/migrations/0008_message_index.sql
 ```
 
 ## Environment
 
-- `.dev.vars` — `OPENROUTER_API_KEY`, `ADMIN_EMAILS` (see `.dev.vars.example`)
+- `.dev.vars` — `OPENROUTER_API_KEY`, `ADMIN_EMAILS`, `DEV_MODE=true` (see `.dev.vars.example`)
 - `wrangler.jsonc` — account ID, D1/R2 bindings, domain (see `wrangler.jsonc.example`)
 - Secrets in prod: `wrangler secret put OPENROUTER_API_KEY`
 
@@ -82,6 +84,7 @@ wrangler d1 execute ai-chatter-db --local --file=server/db/migrations/0007_user_
 - Image config (aspect_ratio, image_size) sent via `image_config` in OpenRouter request body
 - Model type switching (chat↔image) is blocked mid-conversation
 - OpenRouter's reported cost takes priority over local price calculation
+- Auth requires `DEV_MODE=true` in `.dev.vars` to work locally — without it, missing Zero Trust header returns 401
 - `createUser` uses upsert (`INSERT ON CONFLICT`) — parallel loaders can race on first login
 - `user_profiles` FK has no `ON DELETE CASCADE` — must delete profile explicitly before deleting a user
 - Message insert + cost update use `db.batch()` for atomicity (no race conditions)
