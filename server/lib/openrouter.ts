@@ -82,16 +82,39 @@ function buildPersonalizationXml(profile: UserProfileContext | null, memories: M
   return sections.join("\n\n");
 }
 
-export function buildSystemPrompt(memories: Memory[], profile: UserProfileContext | null = null, useCustomizations = true): string {
-  if (!useCustomizations) return DEFAULT_PROMPT;
+const KIDS_SAFETY_PROMPT =
+  "<safety>\n" +
+  "This user is a child. You MUST keep ALL content family-friendly and age-appropriate.\n" +
+  "Do NOT generate, describe, or discuss: explicit or sexual content, graphic violence, horror, " +
+  "drug or alcohol use, profanity, self-harm, or any adult themes.\n" +
+  "If a request could lead to inappropriate content, politely redirect to a safe, fun alternative.\n" +
+  "Keep your tone warm, encouraging, and educational.\n" +
+  "</safety>";
 
-  const xml = buildPersonalizationXml(profile, memories);
-  if (!xml) return DEFAULT_PROMPT;
+const KIDS_IMAGE_SAFETY_PROMPT =
+  "<safety>\n" +
+  "This user is a child. ALL generated or edited images MUST be safe for children.\n" +
+  "Do NOT produce images containing: violence, nudity, scary or disturbing imagery, weapons, " +
+  "blood, gore, adult themes, or anything inappropriate for young audiences.\n" +
+  "If a request could lead to inappropriate imagery, generate a safe, fun alternative instead.\n" +
+  "Keep all visuals bright, friendly, and age-appropriate.\n" +
+  "</safety>";
 
-  return `${xml}\n\n${DEFAULT_PROMPT}`;
+export function buildSystemPrompt(memories: Memory[], profile: UserProfileContext | null = null, useCustomizations = true, isKidsAccount = false): string {
+  const parts: string[] = [];
+
+  if (isKidsAccount) parts.push(KIDS_SAFETY_PROMPT);
+
+  if (useCustomizations) {
+    const xml = buildPersonalizationXml(profile, memories);
+    if (xml) parts.push(xml);
+  }
+
+  parts.push(DEFAULT_PROMPT);
+  return parts.join("\n\n");
 }
 
-export function buildImageSystemPrompt(memories: Memory[], styleText: string, hasAttachedImages = false, profile: UserProfileContext | null = null, useCustomizations = true): string {
+export function buildImageSystemPrompt(memories: Memory[], styleText: string, hasAttachedImages = false, profile: UserProfileContext | null = null, useCustomizations = true, isKidsAccount = false): string {
   const base = hasAttachedImages
     ? "You are an image editing assistant. When the user provides an image, you MUST edit or modify that image according to their instructions. " +
       "Preserve the original image as much as possible and only apply the requested changes. " +
@@ -100,14 +123,20 @@ export function buildImageSystemPrompt(memories: Memory[], styleText: string, ha
       "Do NOT describe the image in text — generate it directly. " +
       "You MUST always produce an image output. Never respond with only text.";
 
-  const stylePart = styleText ? `\n\nDefault style preference: ${styleText}` : "";
+  const parts: string[] = [];
 
-  if (!useCustomizations) return `${base}${stylePart}`;
+  if (isKidsAccount) parts.push(KIDS_IMAGE_SAFETY_PROMPT);
 
-  const xml = buildPersonalizationXml(profile, memories);
-  const xmlPart = xml ? `\n\n${xml}` : "";
+  parts.push(base);
 
-  return `${base}${stylePart}${xmlPart}`;
+  if (styleText) parts.push(`Default style preference: ${styleText}`);
+
+  if (useCustomizations) {
+    const xml = buildPersonalizationXml(profile, memories);
+    if (xml) parts.push(xml);
+  }
+
+  return parts.join("\n\n");
 }
 
 export async function streamChatCompletion(options: StreamOptions): Promise<void> {

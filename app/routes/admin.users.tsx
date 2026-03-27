@@ -13,6 +13,7 @@ import {
   Empty,
   Input,
   Popconfirm,
+  Switch,
 } from "antd";
 import { EditOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import type { Route } from "./+types/admin.users";
@@ -31,6 +32,7 @@ const { Title, Text } = Typography;
 
 interface UserWithRestrictions extends UserRow {
   restrictions: string[];
+  is_kids_account: number;
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -77,7 +79,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  const { createUser, deleteUser, setUserModelRestrictions } = await import(
+  const { createUser, deleteUser, setUserModelRestrictions, setKidsAccount } = await import(
     "../../server/db/queries"
   );
 
@@ -95,6 +97,10 @@ export async function action({ request, context }: Route.ActionArgs) {
     }
     case "setRestrictions": {
       await setUserModelRestrictions(DB, parsed.data.userId, parsed.data.modelIds);
+      return { ok: true };
+    }
+    case "toggleKidsAccount": {
+      await setKidsAccount(DB, parsed.data.userId, parsed.data.isKidsAccount);
       return { ok: true };
     }
   }
@@ -162,6 +168,18 @@ export default function AdminUsers() {
     message.success(`User ${user.email} deleted`);
   }
 
+  function handleToggleKids(userId: string, checked: boolean) {
+    fetcher.submit(
+      {
+        _action: "toggleKidsAccount",
+        userId,
+        isKidsAccount: checked ? "1" : "",
+      },
+      { method: "post" },
+    );
+    message.success(checked ? "Kids account enabled" : "Kids account disabled");
+  }
+
   const columns = [
     {
       title: "Email",
@@ -173,6 +191,17 @@ export default function AdminUsers() {
       dataIndex: "display_name",
       key: "display_name",
       render: (v: string | null) => v || <Text type="secondary">—</Text>,
+    },
+    {
+      title: "Kids Account",
+      key: "is_kids_account",
+      render: (_: unknown, record: UserWithRestrictions) => (
+        <Switch
+          size="small"
+          checked={record.is_kids_account === 1}
+          onChange={(checked) => handleToggleKids(record.id, checked)}
+        />
+      ),
     },
     {
       title: "Model Access",

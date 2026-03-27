@@ -22,6 +22,7 @@ import {
   getModelModality,
   getModelFromDB,
   getUserModelRestrictions,
+  getIsKidsAccount,
 } from "../db/queries";
 import { getModelType } from "./openrouter";
 import { validateImageDataUrl, conversationSettingsSchema, type ConversationSettings } from "../validation";
@@ -134,10 +135,11 @@ export async function handleMessageStream(
   }
 
   // Load history, memories, and user profile
-  const [historyRows, memoryRows, userProfile] = await Promise.all([
+  const [historyRows, memoryRows, userProfile, isKidsAccount] = await Promise.all([
     getConversationHistory(env.DB, conversationId, 50),
     getUserMemoryContents(env.DB, user.id, 20),
     getUserProfile(env.DB, user.id),
+    getIsKidsAccount(env.DB, user.id),
   ]);
 
   const memories: Memory[] = memoryRows;
@@ -209,8 +211,8 @@ export async function handleMessageStream(
 
   const systemPrompt =
     modelType === "image"
-      ? buildImageSystemPrompt(memories, styleText, hasAttachedImages, userProfile, useCustomizations)
-      : buildSystemPrompt(memories, userProfile, useCustomizations);
+      ? buildImageSystemPrompt(memories, styleText, hasAttachedImages, userProfile, useCustomizations, isKidsAccount)
+      : buildSystemPrompt(memories, userProfile, useCustomizations, isKidsAccount);
 
   const chatMessages: ChatMessage[] = [
     { role: "system", content: systemPrompt },

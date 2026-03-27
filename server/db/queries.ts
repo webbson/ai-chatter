@@ -6,6 +6,7 @@ export interface UserRow {
   id: string;
   email: string;
   display_name: string;
+  is_kids_account: number;
 }
 
 export interface ConversationRow {
@@ -855,7 +856,7 @@ export async function setUserModelRestrictions(
 
 export async function getAllUsers(db: D1Database): Promise<UserRow[]> {
   const result = await db
-    .prepare("SELECT id, email, display_name FROM users ORDER BY email ASC")
+    .prepare("SELECT id, email, display_name, is_kids_account FROM users ORDER BY email ASC")
     .all<UserRow>();
   return result.results;
 }
@@ -890,4 +891,19 @@ export async function deleteUser(db: D1Database, userId: string, images?: R2Buck
   ]);
   // conversations, memories, user_model_restrictions cascade automatically
   // usage_log has no FK — preserved by design
+}
+
+export async function getIsKidsAccount(db: D1Database, userId: string): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT is_kids_account FROM users WHERE id = ?")
+    .bind(userId)
+    .first<{ is_kids_account: number }>();
+  return row?.is_kids_account === 1;
+}
+
+export async function setKidsAccount(db: D1Database, userId: string, isKids: boolean): Promise<void> {
+  await db
+    .prepare("UPDATE users SET is_kids_account = ?, updated_at = datetime('now') WHERE id = ?")
+    .bind(isKids ? 1 : 0, userId)
+    .run();
 }

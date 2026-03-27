@@ -44,7 +44,8 @@ outside React Router. A `scheduled` handler syncs models from OpenRouter every 6
 - Personalization: user profiles (`user_profiles` table) + memories → injected as XML tags in system prompt. Per-conversation `customizations` toggle to disable.
 - Memory summarization: bookmark button in chat header → sends conversation to cheap model → user reviews/edits draft memories in modal → saves to `memories` table
 - Deleting conversations → usage archived to `usage_log` table so admin stats persist
-- Admin user management: add users by email (pre-create for Zero Trust), delete users (cascades conversations/memories/restrictions, preserves usage_log)
+- Admin user management: add users by email (pre-create for Zero Trust), delete users (cascades conversations/memories/restrictions, preserves usage_log), toggle kids account mode
+- Kids accounts: admin toggles `is_kids_account` flag on users → safety XML blocks injected into both chat and image system prompts to enforce family-friendly content
 - All DB access goes through `server/db/queries.ts` — routes never use `env.DB` directly
 - All route action input is validated with zod schemas from `server/validation.ts`
 
@@ -62,6 +63,7 @@ wrangler d1 execute ai-chatter-db --local --file=server/db/migrations/0005_advan
 wrangler d1 execute ai-chatter-db --local --file=server/db/migrations/0006_conversation_favorites.sql
 wrangler d1 execute ai-chatter-db --local --file=server/db/migrations/0007_user_profiles.sql
 wrangler d1 execute ai-chatter-db --local --file=server/db/migrations/0008_message_index.sql
+wrangler d1 execute ai-chatter-db --local --file=server/db/migrations/0009_kids_account.sql
 ```
 
 ## Environment

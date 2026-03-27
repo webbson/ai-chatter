@@ -102,6 +102,11 @@ export const adminUserActionSchema = z.discriminatedUnion("_action", [
       }
     }),
   }),
+  z.object({
+    _action: z.literal("toggleKidsAccount"),
+    userId: z.string().min(1, "User ID is required"),
+    isKidsAccount: z.coerce.boolean(),
+  }),
 ]);
 
 export const settingsActionSchema = z.object({

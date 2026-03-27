@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN is_kids_account INTEGER NOT NULL DEFAULT 0;
