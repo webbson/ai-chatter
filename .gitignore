@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+node-compile-cache/
+
+# Build output
+build/
+dist/
+.react-router/
+
+# Cloudflare
+.wrangler/
+.dev.vars
+
+# Wrangler config (contains account-specific IDs)
+wrangler.jsonc
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.DS_Store
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Tooling
+.superpowers/
+*.local

@@ -1,0 +1,36 @@
+{
+  "name": "ai-chatter",
+  "account_id": "YOUR_CLOUDFLARE_ACCOUNT_ID",
+  "main": "./build/server/index.js",
+  "compatibility_date": "2026-03-26",
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "your-domain.example.com",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./build/client"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ai-chatter-db",
+      "database_id": "YOUR_D1_DATABASE_ID"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "IMAGES",
+      "bucket_name": "ai-chatter-images"
+    }
+  ],
+  "vars": {
+    "ADMIN_EMAILS": "admin@example.com"
+  },
+  "triggers": {
+    "crons": ["0 */6 * * *"]
+  }
+  // OPENROUTER_API_KEY should be set as a secret via `wrangler secret put`
+}
