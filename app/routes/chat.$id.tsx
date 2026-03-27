@@ -225,6 +225,8 @@ export default function ChatDetail() {
       { _action: "switchModel", modelId: newModelId },
       { method: "post" },
     );
+    const key = isImageConversation ? "preferredImageModel" : "preferredChatModel";
+    try { localStorage.setItem(key, newModelId); } catch { /* ignore */ }
   }
   const handlePaste = useImagePaste(useCallback((dataUrl: string) => setAttachedImage(dataUrl), []));
   const handleUseAsReference = useCallback((dataUrl: string) => setAttachedImage(dataUrl), []);

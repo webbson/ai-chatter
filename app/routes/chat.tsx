@@ -140,13 +140,27 @@ function getModelSupportedParams(models: ModelRow[], modelId: string): string[] 
   try { return JSON.parse(model.supported_parameters); } catch { return []; }
 }
 
+function getPreferredModel(key: string, models: ModelRow[]): string {
+  if (typeof window === "undefined" || models.length === 0) return models[0]?.id ?? "";
+  try {
+    const stored = localStorage.getItem(key);
+    if (stored && models.some((m) => m.id === stored)) return stored;
+  } catch { /* ignore */ }
+  return models[0]?.id ?? "";
+}
+
+function savePreferredModel(key: string, modelId: string) {
+  if (typeof window === "undefined") return;
+  try { localStorage.setItem(key, modelId); } catch { /* ignore */ }
+}
+
 export default function ChatNew() {
   const { chatModels, imageModels, stylePresets } = useLoaderData<typeof loader>();
   const fetcher = useFetcher();
   const { token } = theme.useToken();
 
   const [isImage, setIsImage] = useState(false);
-  const [modelId, setModelId] = useState(chatModels[0]?.id ?? "");
+  const [modelId, setModelId] = useState(() => getPreferredModel("preferredChatModel", chatModels));
   const [content, setContent] = useState("");
   const [selectedPreset, setSelectedPreset] = useState("none");
   const [customStyle, setCustomStyle] = useState("");
@@ -163,11 +177,17 @@ export default function ChatNew() {
   const supportedParams = getModelSupportedParams(isImage ? imageModels : chatModels, modelId);
   const hasTemperature = !isImage && supportedParams.includes("temperature");
 
+  function handleModelChange(newModelId: string) {
+    setModelId(newModelId);
+    savePreferredModel(isImage ? "preferredImageModel" : "preferredChatModel", newModelId);
+  }
+
   function handleToggleImage() {
     setIsImage((prev) => {
       const next = !prev;
       const nextModels = next ? imageModels : chatModels;
-      setModelId(nextModels[0]?.id ?? "");
+      const key = next ? "preferredImageModel" : "preferredChatModel";
+      setModelId(getPreferredModel(key, nextModels));
       return next;
     });
   }
@@ -339,7 +359,7 @@ export default function ChatNew() {
             <ModelPicker
               models={availableModels}
               value={modelId}
-              onChange={setModelId}
+              onChange={handleModelChange}
               disabled={isSubmitting}
             />
           </div>
